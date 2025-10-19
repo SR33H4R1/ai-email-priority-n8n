@@ -1,0 +1,212 @@
+{
+  "name": "AI Email Priority Notifier",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -71.5
+      ],
+      "id": "6bc73ab6-7a78-4916-b7ae-7b0d53f7065b",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Carefully analyze the following email content. Provide:\n1. A concise one-sentence summary describing the main purpose of the email.\n2. A boolean field \"is_priority\" (true or false) that indicates if it requires urgent attention.\n\nReturn ONLY valid JSON following this format exactly:\n{\n  \"summary\": \"A brief summary of the email's main points.\",\n  \"is_priority\": false\n}\n\nHigh priority examples include: \n- Emails about urgent job priority, interviews, or job offers.\n- Messages requesting immediate responses, meetings, or deadlines.\n\nDo not include any extra text outside the JSON.\n\n--- EMAIL START ---\n{{ $json.snippet }}\n--- EMAIL END ---\n",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -71.5
+      ],
+      "id": "95ee6714-3724-4998-98d2-bb9d11155f49",
+      "name": "AI Agent",
+      "alwaysOutputData": false,
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        232,
+        152.5
+      ],
+      "id": "2fb6dc5b-7fa8-477c-886d-1bbccefa8c0c",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"summary\": \"A brief summary of the email's main points.\",\n  \"is_priority\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        360,
+        152.5
+      ],
+      "id": "211ed2df-03cc-4a72-a82e-54187c27d10e",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "89a73c24-4112-4230-91ec-cf3a370863b6",
+              "leftValue": "={{ $json.output.is_priority }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        -71.5
+      ],
+      "id": "8b137372-c94c-4823-8fc9-f76069777b63",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "747272075",
+        "text": "=🚨 High Priority Email Detected 🚨 Summary: {{ $json.output.summary }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        -71.5
+      ],
+      "id": "d8457b26-9c53-44fe-9934-2b5803bc04ac",
+      "name": "Send a text message",
+      "webhookId": "c0893a59-f99c-442c-b47d-d3fce3f92a6c",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d9d96887-8bff-4112-87cf-f1491877ce86",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "313e40b9c978544cfc25d73fabc228f682e8c3e1f94c5db53beaa89f1113b6a0"
+  },
+  "id": "hvaTpAQK2AH5Ybe3",
+  "tags": []
+}
